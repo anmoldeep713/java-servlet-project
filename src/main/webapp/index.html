@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Employee Management System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background-color: #f8f9fa;
+    }
+    h1, .card-title {
+      color: #2c3e50;
+      font-weight: 600;
+    }
+    .btn-outline-dark {
+      border-radius: 20px;
+      transition: 0.3s ease;
+    }
+    .btn-outline-dark:hover {
+      background-color: #2c3e50;
+      color: #fff;
+    }
+    .table th, .table td {
+      vertical-align: middle;
+    }
+    .table-hover tbody tr:hover {
+      background-color: #f1f1f1;
+    }
+    .modal-content {
+      border-radius: 15px;
+    }
+    .form-control {
+      border-radius: 10px;
+    }
+    .loader {
+      text-align: center;
+      padding: 20px;
+      color: #888;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container mt-5">
+    <h1 class="text-center mb-4">Employee Management System</h1>
+    
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+          <h5 class="card-title mb-2 mb-md-0">Employee List</h5>
+          <div class="d-flex flex-wrap gap-2">
+            <input type="text" id="searchInput" class="form-control" placeholder="Search by Name" style="min-width: 180px;">
+            <button class="btn btn-outline-dark" onclick="searchEmployees()">Search</button>
+            <button class="btn btn-outline-dark" onclick="resetSearch()">Reset</button>
+            <button class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">Add Employee</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover text-center align-middle" id="employeeTable">
+            <thead class="table-dark">
+              <tr>
+                <th style="width: 10%;">ID</th>
+                <th style="width: 40%;">Name</th>
+                <th style="width: 30%;">Salary</th>
+                <th style="width: 20%;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="employeeBody">
+              <tr><td colspan="4" class="loader">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Employee Modal -->
+  <div class="modal fade" id="addEmployeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content shadow">
+        <div class="modal-header">
+          <h5 class="modal-title">Add Employee</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="addEmployeeForm">
+            <div class="mb-3">
+              <label for="empId" class="form-label">Employee ID</label>
+              <input type="text" id="empId" class="form-control" required oninput="this.value=this.value.replace(/[^0-9]/g,'');">
+            </div>
+            <div class="mb-3">
+              <label for="empName" class="form-label">Employee Name</label>
+              <input type="text" id="empName" class="form-control" required>
+            </div>
+            <div class="mb-3">
+              <label for="empSal" class="form-label">Employee Salary</label>
+              <input type="text" id="empSal" class="form-control" required oninput="this.value=this.value.replace(/[^0-9]/g,'');">
+            </div>
+            <button type="submit" class="btn btn-outline-dark w-100">Save Employee</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Update Employee Modal -->
+  <div class="modal fade" id="updateEmployeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content shadow">
+        <div class="modal-header">
+          <h5 class="modal-title">Update Employee</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="updateEmployeeForm">
+            <input type="hidden" id="updateEmpId">
+            <div class="mb-3">
+              <label class="form-label">Employee Name</label>
+              <input type="text" class="form-control" id="updateEmpName">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Employee Salary</label>
+              <input type="text" class="form-control" id="updateEmpSal" oninput="this.value=this.value.replace(/[^0-9]/g,'');">
+            </div>
+            <button type="submit" class="btn btn-outline-dark w-100">Update Employee</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Logic -->
+  <script>
+    // Load employees on page load
+    window.onload = loadEmployees;
+
+    function loadEmployees() {
+      const tbody = document.getElementById("employeeBody");
+      tbody.innerHTML = `<tr><td colspan="4" class="loader">Loading...</td></tr>`;
+
+      fetch("employee?action=list")
+        .then(res => res.json())
+        .then(data => {
+          tbody.innerHTML = "";
+          if (data.success && data.data && data.data.length > 0) {
+            data.data.forEach(emp => {
+              let row = `
+                <tr>
+                  <td>${emp.empNo}</td>
+                  <td>${emp.empName}</td>
+                  <td>${emp.empSal}</td>
+                  <td>
+                    <button class="btn btn-outline-dark btn-sm me-2" onclick="openUpdateModal(${emp.empNo}, '${emp.empName}', ${emp.empSal})">Update</button>
+                    <button class="btn btn-outline-dark btn-sm" onclick="deleteEmployee(${emp.empNo})">Delete</button>
+                  </td>
+                </tr>`;
+              tbody.innerHTML += row;
+            });
+          } else {
+            tbody.innerHTML = `<tr><td colspan="4" class="text-center text-danger">No employees found</td></tr>`;
+          }
+        })
+        .catch(err => {
+          console.error("Error loading employees:", err);
+          tbody.innerHTML = `<tr><td colspan="4" class="text-center text-danger">Error loading employees</td></tr>`;
+        });
+    }
+
+    function openUpdateModal(empId, empName, empSal) {
+      document.getElementById("updateEmpId").value = empId;
+      document.getElementById("updateEmpName").value = empName;
+      document.getElementById("updateEmpSal").value = empSal;
+      new bootstrap.Modal(document.getElementById("updateEmployeeModal")).show();
+    }
+
+    document.getElementById("updateEmployeeForm").addEventListener("submit", function(e) {
+      e.preventDefault();
+      let empId = document.getElementById("updateEmpId").value;
+      let empName = document.getElementById("updateEmpName").value;
+      let empSal = document.getElementById("updateEmpSal").value;
+
+      fetch("employee?action=update", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `empId=${empId}&empName=${empName}&empSal=${empSal}`
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          alert("Employee updated successfully!");
+          loadEmployees();
+          bootstrap.Modal.getInstance(document.getElementById("updateEmployeeModal")).hide();
+        } else {
+          alert(data.message || "Failed to update employee.");
+        }
+      })
+      .catch(err => console.error("Error updating employee:", err));
+    });
+
+    function deleteEmployee(empId) {
+      if (!confirm("Are you sure you want to delete this employee?")) return;
+
+      fetch("employee?action=delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `empId=${empId}`
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          alert("Employee deleted successfully!");
+          loadEmployees();
+        } else {
+          alert(data.message || "Failed to delete employee.");
+        }
+      })
+      .catch(err => console.error("Error deleting employee:", err));
+    }
+
+    document.getElementById("addEmployeeForm").addEventListener("submit", function(e) {
+      e.preventDefault();
+      let empId = document.getElementById("empId").value;
+      let empName = document.getElementById("empName").value;
+      let empSal = document.getElementById("empSal").value;
+
+      fetch("employee?action=add", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `empId=${empId}&empName=${empName}&empSal=${empSal}`
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          alert("Employee added successfully!");
+          loadEmployees();
+          bootstrap.Modal.getInstance(document.getElementById("addEmployeeModal")).hide();
+          document.getElementById("addEmployeeForm").reset();
+        } else {
+          alert(data.message || "Failed to add employee.");
+        }
+      })
+      .catch(err => console.error("Error adding employee:", err));
+    });
+
+    function searchEmployees() {
+      const name = document.getElementById("searchInput").value.trim();
+      if (!name) return loadEmployees();
+
+      fetch(`employee?action=searchbyname&empName=${encodeURIComponent(name)}`)
+        .then(res => res.json())
+        .then(data => {
+          const tbody = document.getElementById("employeeBody");
+          tbody.innerHTML = "";
+
+          if (data.success && data.data.length > 0) {
+            data.data.forEach(emp => {
+              let row = `
+                <tr>
+                  <td>${emp.empNo}</td>
+                  <td>${emp.empName}</td>
+                  <td>${emp.empSal}</td>
+                  <td></td>
+                </tr>`;
+              tbody.innerHTML += row;
+            });
+          } else {
+            tbody.innerHTML = `<tr><td colspan="4" class="text-center text-danger">${data.message || "No employees found"}</td></tr>`;
+          }
+        })
+        .catch(err => {
+          console.error("Error searching employees:", err);
+          document.getElementById("employeeBody").innerHTML =
+            `<tr><td colspan="4" class="text-center text-danger">Error searching employees</td></tr>`;
+        });
+    }
+
+    function resetSearch() {
+      document.getElementById("searchInput").value = "";
+      loadEmployees();
+    }
+  </script>
+</body>
+</html>
